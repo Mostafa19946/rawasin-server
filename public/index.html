@@ -343,24 +343,26 @@
   }
   .doc-head .k1{ font-family:'Cairo',sans-serif; font-weight:800; font-size:18px; color:var(--navy); }
   .doc-head .k2{ font-size:12.5px; color:var(--muted); margin-top:4px; }
-  .doc-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:22px; }
-  @media(max-width:800px){ .doc-grid{ grid-template-columns:repeat(2,1fr);} }
-  .doc-box{ background:var(--sand); border:1px solid var(--line); padding:12px 14px; }
   .doc-fp{ text-align:center; margin: 6px 0 22px; page-break-inside: avoid; page-break-before: always; break-before: page; padding-top:10px; }
   .doc-fp .doc-fp-title{ font-family:'Cairo',sans-serif; font-weight:800; font-size:16px; color:var(--navy); margin-bottom:4px; }
   .doc-fp .doc-fp-label{ font-size:11.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; margin-bottom:14px; }
   .doc-fp img{ max-width:100%; max-height:520px; border:1px solid var(--line); }
-  .doc-box .l{ font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px;}
-  .doc-box .v{ font-family:'Cairo',sans-serif; font-weight:700; color:var(--navy); font-size:14.5px; margin-top:4px; }
 
-  table.mini-info{ width:100%; border-collapse:collapse; font-size:13px; margin-bottom:22px; }
-  table.mini-info th{
-    background:var(--gold-2); color:#fff; padding:9px 10px; font-weight:600; font-size:12px;
-    font-family:'Cairo',sans-serif; text-align:center;
+  /* Horizontal "ribbon" strip used for both the client/unit info bar and the discount/garage/
+     maintenance summary bar above the installment schedule. */
+  .doc-ribbon{
+    display:flex; background:var(--navy); border-radius:6px; overflow:hidden; margin-bottom:14px;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact;
   }
-  table.mini-info td{ padding:9px 10px; border-bottom:1px solid var(--line); text-align:center; background:#FBF9F3; }
-  table.mini-info td:first-child{ font-weight:700; color:var(--navy); font-family:'Cairo',sans-serif; text-align:right; }
-  table.mini-info td.amount{ font-weight:700; color:var(--navy); font-family:'Cairo',sans-serif; }
+  .doc-ribbon .cell{ flex:1; padding:11px 8px; text-align:center; border-left:1px solid rgba(255,255,255,.15); }
+  .doc-ribbon .cell:last-child{ border-left:none; }
+  .doc-ribbon .cell .l{ font-size:9.5px; color:#C9CFE0; text-transform:uppercase; letter-spacing:.4px; }
+  .doc-ribbon .cell .v{ font-family:'Cairo',sans-serif; font-weight:800; color:#fff; font-size:13px; margin-top:4px; }
+  .doc-ribbon .cell .d{ font-size:9.5px; color:#C9CFE0; margin-top:2px; }
+  @media(max-width:800px){
+    .doc-ribbon{ flex-wrap:wrap; }
+    .doc-ribbon .cell{ flex:1 1 50%; border-left:none; border-bottom:1px solid rgba(255,255,255,.15); }
+  }
 
   table.sched{ width:100%; border-collapse:collapse; font-size:13px; }
   table.sched thead th{
@@ -390,6 +392,27 @@
     table.sched thead{ display:table-header-group; }
     table.sched tfoot{ display:table-footer-group; }
     table.sched tr.sign-row{ page-break-inside:avoid; }
+    /* Compact sizing so the installment schedule (up to 40+ quarterly rows on the longest
+       plans) stays within two printed pages instead of three. */
+    .doc-head{ padding-bottom:8px; margin-bottom:10px; }
+    .doc-head .k1{ font-size:15px; }
+    .doc-head .k2{ font-size:10.5px; }
+    .doc-ribbon{ margin-bottom:8px; }
+    .doc-ribbon .cell{ padding:6px 6px; }
+    .doc-ribbon .cell .l{ font-size:8px; }
+    .doc-ribbon .cell .v{ font-size:10.5px; margin-top:2px; }
+    .doc-ribbon .cell .d{ font-size:8px; }
+    table.sched{ font-size:10.5px; }
+    table.sched thead th{ padding:6px 8px; font-size:10px; }
+    table.sched tbody td{ padding:3px 8px; }
+    table.sched td.note{ font-size:9px; }
+    table.sched tfoot td{ padding:8px 10px; }
+    .sign-area{ margin-top:26px; }
+    /* Let the floor-plan drawing fill the printed page instead of sitting small in the middle.
+       Physical units (mm) are used rather than vh, since vh resolves against the browser's
+       on-screen viewport rather than the physical page size when printing/exporting to PDF. */
+    .doc-fp{ margin:0; padding-top:0; }
+    .doc-fp img{ max-width:none; width:100%; height:auto; max-height:215mm; }
   }
 </style>
 </head>
@@ -626,8 +649,8 @@
         <div class="k2">شركة انسكربشن للاستثمار والتطوير العقاري — ملحق رقم (2) لعقد البيع</div>
       </div>
 
-      <div class="doc-grid" id="docGrid"></div>
-      <div class="doc-highlights" id="docHighlights"></div>
+      <div id="docGrid"></div>
+      <div id="docHighlights"></div>
 
       <table class="sched">
         <thead>
@@ -1117,10 +1140,10 @@ function findAddonDate(rows, keyword){
   return row ? row.date : null;
 }
 
-// Builds the small 3-column summary table (البيان | التاريخ | القيمة) shown above the main
-// installment schedule: discount, garage and maintenance deposit, each only when applicable.
-// asWordHtml=true renders plain inline-styled HTML (for the .doc export); otherwise it renders
-// with the "mini-info" CSS classes used by the on-screen/print table.
+// Shared row data (label/date/value) for the discount/garage/maintenance summary shown above
+// the main installment schedule: discount, garage and maintenance deposit, each only when
+// applicable. Rendered as a "doc-ribbon" strip on screen/print, and as plain tables for the
+// Word and Excel exports (buildInfoTableWordHtml / buildInfoTableExcelRows below).
 function buildInfoTableRows(p){
   const discPct = parseFloat($('discountPct').value) || 0;
   const fullPrice = getFullPrice();
@@ -1143,12 +1166,14 @@ function buildInfoTableHtml(p){
   const rows = buildInfoTableRows(p);
   if(!rows.length) return '';
   return `
-    <table class="mini-info">
-      <thead><tr><th>البيان</th><th>التاريخ</th><th>القيمة (جنيه)</th></tr></thead>
-      <tbody>
-        ${rows.map(r => `<tr><td>${r.label}</td><td>${r.date}</td><td class="amount">${r.value}</td></tr>`).join('')}
-      </tbody>
-    </table>`;
+    <div class="doc-ribbon">
+      ${rows.map(r => `
+        <div class="cell">
+          <div class="l">${r.label}</div>
+          <div class="v">${r.value}</div>
+          ${r.date && r.date !== '—' ? `<div class="d">${r.date}</div>` : ''}
+        </div>`).join('')}
+    </div>`;
 }
 function buildInfoTableExcelRows(p){
   const rows = buildInfoTableRows(p);
@@ -1348,12 +1373,14 @@ $('generateBtn').addEventListener('click', async ()=>{
   const unitCode = selectedUnit.code;
 
   $('docGrid').innerHTML = `
-    <div class="doc-box"><div class="l">اسم العميل</div><div class="v">${clientName}</div></div>
-    <div class="doc-box"><div class="l">رقم الوحدة</div><div class="v">${unitCode}</div></div>
-    <div class="doc-box"><div class="l">المساحة</div><div class="v">${selectedUnit.area>0 ? selectedUnit.area+' م²' : '—'}</div></div>
-    <div class="doc-box"><div class="l">حديقة / روف</div><div class="v">${selectedUnit.garden_area>0 ? selectedUnit.garden_area+' م²' : 'لا يوجد'}</div></div>
-    <div class="doc-box"><div class="l">قيمة الوحدة</div><div class="v">${fmt(p.price)} ج.م</div></div>
-    <div class="doc-box"><div class="l">خطة السداد</div><div class="v">${p.isCash ? 'دفعة كاش بالكامل (خصم 45%)' : p.years + ' سنوات / مقدم ' + (p.downPct*100).toFixed(0) + '%'}</div></div>
+    <div class="doc-ribbon">
+      <div class="cell"><div class="l">اسم العميل</div><div class="v">${clientName}</div></div>
+      <div class="cell"><div class="l">رقم الوحدة</div><div class="v">${unitCode}</div></div>
+      <div class="cell"><div class="l">المساحة</div><div class="v">${selectedUnit.area>0 ? selectedUnit.area+' م²' : '—'}</div></div>
+      <div class="cell"><div class="l">حديقة / روف</div><div class="v">${selectedUnit.garden_area>0 ? selectedUnit.garden_area+' م²' : 'لا يوجد'}</div></div>
+      <div class="cell"><div class="l">قيمة الوحدة</div><div class="v">${fmt(p.price)} ج.م</div></div>
+      <div class="cell"><div class="l">خطة السداد</div><div class="v">${p.isCash ? 'دفعة كاش بالكامل (خصم 45%)' : p.years + ' سنوات / مقدم ' + (p.downPct*100).toFixed(0) + '%'}</div></div>
+    </div>
   `;
 
   $('docHighlights').innerHTML = buildInfoTableHtml(p);
