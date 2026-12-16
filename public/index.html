@@ -381,8 +381,13 @@
   .sign-box{ text-align:center; width:220px; }
   .sign-box .line{ border-top:1px solid var(--ink); margin-bottom:8px; padding-top:40px; }
 
+  /* Zero out the page margin box so Chrome has nowhere to draw its automatic print header/footer
+     (page title, URL and date/time) — those are only ever drawn inside the page-margin area.
+     The visual margin is then recreated with ordinary padding on <body> instead. */
+  @page{ size:A4; margin:0; }
+
   @media print{
-    body{ background:#fff; padding:0; }
+    body{ background:#fff; padding:14mm 10mm; }
     .topbar, .stepper, .no-print{ display:none !important; }
     .card{ box-shadow:none; border:none; padding:0; }
     .grid{ display:block; }
@@ -397,11 +402,12 @@
     .doc-head{ padding-bottom:8px; margin-bottom:10px; }
     .doc-head .k1{ font-size:15px; }
     .doc-head .k2{ font-size:10.5px; }
-    .doc-ribbon{ margin-bottom:8px; }
-    .doc-ribbon .cell{ padding:6px 6px; }
-    .doc-ribbon .cell .l{ font-size:8px; }
-    .doc-ribbon .cell .v{ font-size:10.5px; margin-top:2px; }
-    .doc-ribbon .cell .d{ font-size:8px; }
+    /* Light, ink-friendly version of the ribbon for print (on screen it stays navy/gold). */
+    .doc-ribbon{ margin-bottom:8px; background:var(--sand); border:1px solid var(--line); }
+    .doc-ribbon .cell{ padding:7px 6px; border-left:1px solid var(--line); }
+    .doc-ribbon .cell .l{ font-size:9px; color:var(--muted); }
+    .doc-ribbon .cell .v{ font-size:11.5px; margin-top:2px; color:var(--navy); }
+    .doc-ribbon .cell .d{ font-size:8.5px; color:var(--muted); }
     table.sched{ font-size:10.5px; }
     table.sched thead th{ padding:6px 8px; font-size:10px; }
     table.sched tbody td{ padding:3px 8px; }
@@ -1415,7 +1421,17 @@ $('generateBtn').addEventListener('click', async ()=>{
   $('scheduleCard').scrollIntoView({behavior:'smooth', block:'start'});
 });
 
-$('printBtn').addEventListener('click', ()=> window.print());
+$('printBtn').addEventListener('click', ()=>{
+  // Blank the document title just for the print dialog (some browsers still print a header/
+  // footer even with @page{margin:0}); restore it right after so the tab title stays normal.
+  const prevTitle = document.title;
+  document.title = ' ';
+  window.addEventListener('afterprint', function restoreTitle(){
+    document.title = prevTitle;
+    window.removeEventListener('afterprint', restoreTitle);
+  });
+  window.print();
+});
 
 $('excelBtn').addEventListener('click', ()=>{
   const p = computePlan();
