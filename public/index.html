@@ -402,12 +402,12 @@
     .doc-head{ padding-bottom:8px; margin-bottom:10px; }
     .doc-head .k1{ font-size:15px; }
     .doc-head .k2{ font-size:10.5px; }
-    /* Light, ink-friendly version of the ribbon for print (on screen it stays navy/gold). */
-    .doc-ribbon{ margin-bottom:8px; background:var(--sand); border:1px solid var(--line); }
-    .doc-ribbon .cell{ padding:7px 6px; border-left:1px solid var(--line); }
-    .doc-ribbon .cell .l{ font-size:9px; color:var(--muted); }
-    .doc-ribbon .cell .v{ font-size:11.5px; margin-top:2px; color:var(--navy); }
-    .doc-ribbon .cell .d{ font-size:8.5px; color:var(--muted); }
+    /* Same shape/sizing as on screen — only the color changes for print (navy -> light). */
+    .doc-ribbon{ background:var(--sand); border:1px solid var(--line); }
+    .doc-ribbon .cell{ border-left:1px solid var(--line); }
+    .doc-ribbon .cell .l{ color:var(--muted); }
+    .doc-ribbon .cell .v{ color:var(--navy); }
+    .doc-ribbon .cell .d{ color:var(--muted); }
     table.sched{ font-size:10.5px; }
     table.sched thead th{ padding:6px 8px; font-size:10px; }
     table.sched tbody td{ padding:3px 8px; }
