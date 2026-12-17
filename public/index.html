@@ -402,9 +402,11 @@
     .doc-head{ padding-bottom:8px; margin-bottom:10px; }
     .doc-head .k1{ font-size:15px; }
     .doc-head .k2{ font-size:10.5px; }
-    /* Same shape/sizing as on screen — only the color changes for print (navy -> light). */
-    .doc-ribbon{ background:var(--sand); border:1px solid var(--line); }
-    .doc-ribbon .cell{ border-left:1px solid var(--line); }
+    /* Same shape/sizing as on screen — only the color changes for print (navy -> light).
+       A4 pages are narrower than 800px, which would otherwise trigger the mobile "wrap to two
+       rows" layout below; force the single-row desktop shape regardless of page width. */
+    .doc-ribbon{ background:var(--sand); border:1px solid var(--line); flex-wrap:nowrap !important; }
+    .doc-ribbon .cell{ flex:1 1 0 !important; border-left:1px solid var(--line) !important; border-bottom:none !important; }
     .doc-ribbon .cell .l{ color:var(--muted); }
     .doc-ribbon .cell .v{ color:var(--navy); }
     .doc-ribbon .cell .d{ color:var(--muted); }
